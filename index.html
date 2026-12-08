@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Digitaler WC-Duden</title>
+<meta name="claude:search" content="Digitaler WC-Duden: private Lern-App für seltene deutsche Wörter. Jeden Tag erscheint ein neues Wort des Tages wie auf einem Abreißkalender, mit Bedeutung und Beispielsatz. Die Wörter der letzten fünf Tage landen in einem Koffer und werden täglich abgefragt; dazu eine Sammlung nach Wortarten und ein Wörterbuch zum Stöbern.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c8281e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WC-Duden">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* VOICE: ruhig, verspielt-gebildet, wie ein gutes Wörterbuch mit Humor
+   IDEA: Abreißkalender, jeden Tag ein Blatt
+   PICTURE: das Kalenderblatt mit rotem Kopf, darunter der Koffer mit fünf Fächern
+   COLOUR and TYPE: Kalenderrot, Papierweiß, Tintenschwarz; Young Serif für Wörter, Atkinson Hyperlegible für Text
+   LAYOUT: rote Kopfleiste, eine Spalte bis 680px, Reiter unten am Daumen */
+:root{color-scheme:light dark;
+  --red:light-dark(#c8281e,#e2544a);--bg:light-dark(#efece8,#121011);--paper:light-dark(#ffffff,#1e1b1c);
+  --ink:light-dark(#1b1717,#f1ecea);--mute:light-dark(#6d6462,#a99f9c);--line:light-dark(#e3ddd9,#342f30);
+  --ok:light-dark(#1f7a4a,#5cc98d);--okbg:light-dark(#e3f4ea,#173326);--kobg:light-dark(#fbe5e3,#3a1c1a);
+  --serif:"Young Serif",Georgia,serif;--sans:"Atkinson Hyperlegible",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--sans);overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:var(--red);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 54px max(16px,env(safe-area-inset-left,0px))}
+.top .in,.main{max-width:680px;margin:0 auto}
+.top .day{font-weight:700;opacity:.9}
+.top h1{font:400 clamp(30px,7vw,42px)/1.05 var(--serif);margin:2px 0 0}
+.main{padding:0 max(14px,env(safe-area-inset-right,0px)) 30px max(14px,env(safe-area-inset-left,0px));margin-top:-40px;display:flex;flex-direction:column;gap:18px}
+.sheet{background:var(--paper);border-radius:6px;box-shadow:0 1px 0 var(--line),0 10px 30px -14px rgba(0,0,0,.35);position:relative}
+.sheet.cal::before{content:"";position:absolute;left:0;right:0;top:-1px;height:12px;border-radius:6px 6px 0 0;
+  background:radial-gradient(circle at 6px 6px,var(--bg) 3.5px,transparent 4px) 0 0/22px 12px repeat-x}
+.cal .body{padding:34px 22px 22px}
+.date{display:flex;align-items:baseline;gap:12px;color:var(--red);font-weight:700;border-bottom:1px dashed var(--line);padding-bottom:12px;margin-bottom:18px}
+.date .num{font:400 56px/0.9 var(--serif)}
+.word{font:400 clamp(34px,9vw,54px)/1.05 var(--serif);margin:0;overflow-wrap:anywhere;hyphens:auto}
+.meta{color:var(--mute);margin:6px 0 14px}
+.mean{font-size:20px;margin:0 0 14px}
+.ex{font-style:italic;border-left:3px solid var(--red);padding-left:12px;margin:0}
+.note{color:var(--mute);font-size:15px;margin:12px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{min-height:44px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 18px;cursor:pointer}
+.btn.main-b{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.btn[aria-pressed=true]{border-color:var(--red);color:var(--red);font-weight:700}
+.pad{padding:20px 22px}
+h2{font:400 26px/1.15 var(--serif);margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+/* Koffer */
+.case{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:8px}
+.slot{border:2px solid var(--line);border-radius:10px;padding:10px 8px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:center}
+.slot b{font:400 15px/1.15 var(--serif);overflow-wrap:anywhere;hyphens:auto}
+.slot.empty{border-style:dashed;color:var(--mute);font-size:13px;justify-content:center}
+.slot.new{border-style:dashed;border-color:var(--red)}
+.slot.ok{background:var(--okbg);border-color:var(--ok)}.slot.ko{background:var(--kobg);border-color:var(--red)}
+.dots{display:flex;justify-content:center;gap:3px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--red)}.dots i.off{background:var(--line)}
+.slot small{font-size:13px;color:var(--mute)}
+@media(max-width:520px){.case{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Abfrage */
+.q{font:400 30px/1.1 var(--serif);margin:4px 0 16px;overflow-wrap:anywhere}
+.q.def{font:400 20px/1.35 var(--sans)}
+.prog{color:var(--mute);font-size:14px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{text-align:left;min-height:52px;border:2px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 14px;cursor:pointer}
+.opt.word-o{font:400 20px/1.2 var(--serif)}
+.opt.right{border-color:var(--ok);background:var(--okbg)}.opt.wrong{border-color:var(--red);background:var(--kobg)}
+.opt:disabled{cursor:default;color:inherit}
+.fb{margin-top:14px}
+/* Listen */
+.search{width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--paper);font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--line)}
+.list button.it{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:baseline;width:100%;padding:12px 2px;cursor:pointer;min-height:44px}
+.list button.it:focus-visible{outline:3px solid var(--red)}
+.it .w{font:400 19px/1.2 var(--serif);flex:none;max-width:55%}
+.it .m{color:var(--mute);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .tag{margin-left:auto;flex:none;font-size:12px;color:var(--red);font-weight:700}
+.det{padding:0 2px 14px}
+.det p{margin:0 0 8px}
+.letter{font:400 22px var(--serif);color:var(--red);margin:18px 0 4px}
+.grp{margin-top:18px}
+.grp h3{font:400 20px var(--serif);margin:0 0 6px;display:flex;gap:8px;align-items:baseline}
+.grp h3 span{font:15px var(--sans);color:var(--mute)}
+.empty-t{color:var(--mute);padding:10px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:6px}
+.stats div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.stats b{display:block;font:400 clamp(24px,7vw,32px)/1 var(--serif)}
+.stats small{color:var(--mute);font-size:13px}
+.set{display:flex;flex-direction:column;gap:14px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.set select{min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 10px}
+.testbar{background:#2b2422;color:#fff;border-radius:6px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
+.testbar .btn{background:transparent;color:#fff;border-color:#776}
+/* Reiter */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+nav button{flex:1;max-width:170px;min-height:60px;border:0;background:none;cursor:pointer;font-size:14px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+nav button[aria-current=page]{color:var(--red);font-weight:700}
+.flip{animation:flip .45s ease-out}
+@keyframes flip{from{transform:perspective(800px) rotateX(-12deg) translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.flip{animation:none}}
+[hidden]{display:none!important}
+</style></head><body>
+<header class="top"><div class="in"><div class="day" id="hDay"></div><h1 id="hTitle">Wort des Tages</h1></div></header>
+<main class="main" id="main"><p class="sheet pad">Lädt …</p></main>
+<nav id="nav">
+  <button data-v="heute"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Heute</button>
+  <button data-v="sammlung"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/></svg>Sammlung</button>
+  <button data-v="stoebern"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Stöbern</button>
+  <button data-v="mehr"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Einstellungen</button>
+</nav>
+<script src="words.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const BY=Object.fromEntries(WORDS.map(x=>[x.w,x]));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+// Testmodus: arbeitet auf einer Kopie, die echten Daten bleiben unberührt
+let off=+ls.get("wdt-off")||0;
+const KEY=()=>off?"wdt-test":"wdt";
+const fresh=()=>({seed:Math.random().toString(36).slice(2),loop:5,intro:[],res:{},st:{},fav:[]});
+let S;
+function load(){try{S=JSON.parse(ls.get(KEY()))}catch(e){S=null}S=Object.assign(fresh(),S||{});}
+const save=()=>ls.set(KEY(),JSON.stringify(S));
+
+const pad=n=>String(n).padStart(2,"0");
+const dateOf=o=>{const t=new Date();t.setDate(t.getDate()+o);return t};
+const keyOf=t=>`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+const T=()=>keyOf(dateOf(off));
+const nice=k=>{const[y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("de-DE",{day:"numeric",month:"long"})};
+const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function ensureToday(){
+  const t=T(),last=S.intro[S.intro.length-1];
+  if(last&&last.d>=t)return;
+  const had=new Set(S.intro.map(e=>e.w));
+  const next=WORDS.filter(x=>!had.has(x.w)).sort((a,b)=>hash(a.w+S.seed)-hash(b.w+S.seed))[0];
+  if(next){S.intro.push({w:next.w,d:t});save();}
+}
+const todayEntry=()=>S.intro.find(e=>e.d===T());
+const pot=()=>S.intro.filter(e=>e.d<T()).slice(-S.loop);
+const daysLeft=(p,i)=>S.loop-(p.length-1-i);
+const introOf=w=>S.intro.find(e=>e.w===w);
+const isFav=w=>S.fav.includes(w);
+function toggleFav(w){S.fav=isFav(w)?S.fav.filter(x=>x!==w):[...S.fav,w];save();render();}
+
+// Abfrage
+let quiz=null;
+function makeQ(w){
+  const x=BY[w],dir=hash(w+T())%2?"def":"word";
+  const same=WORDS.filter(o=>o.w!==w&&o.kind===x.kind),other=WORDS.filter(o=>o.w!==w&&o.kind!==x.kind);
+  const wrong=shuffle(same).slice(0,3);while(wrong.length<3)wrong.push(other[wrong.length]);
+  return{w,dir,opts:shuffle([x,...wrong])};
+}
+function startQuiz(){const r=S.res[T()]||{};quiz={list:pot().filter(e=>!(e.w in r)).map(e=>makeQ(e.w)),i:0,ans:null};render();}
+function answer(i){
+  const q=quiz.list[quiz.i];if(quiz.ans!==null)return;
+  quiz.ans=i;const ok=q.opts[i].w===q.w;
+  (S.res[T()]=S.res[T()]||{})[q.w]=ok?1:0;
+  const st=S.st[q.w]||[0,0];st[ok?0:1]++;S.st[q.w]=st;save();render();
+}
+function nextQ(){quiz.i++;quiz.ans=null;if(quiz.i>=quiz.list.length)quiz=null;render();}
+
+function wordSheet(x,dateKey,big){
+  const d=dateKey?dateKey.split("-").map(Number):null;
+  const dt=d?new Date(d[0],d[1]-1,d[2]):null;
+  return `<article class="sheet cal ${big?"flip":""}"><div class="body">
+    ${dt?`<div class="date"><span class="num">${dt.getDate()}</span><span>${esc(dt.toLocaleDateString("de-DE",{weekday:"long"}))} · ${esc(dt.toLocaleDateString("de-DE",{month:"long",year:"numeric"}))}</span></div>`:""}
+    <h2 class="word">${esc(x.w)}</h2>
+    <p class="meta">${esc(x.art==="Verb"||x.art==="Adjektiv"||x.art==="Adverb"?x.art:"Nomen, "+x.art)}</p>
+    <p class="mean">${esc(x.mean)}</p><p class="ex">${esc(x.ex)}</p>
+    ${x.note?`<p class="note">Hinweis: ${esc(x.note)}</p>`:""}
+    <div class="row"><button class="btn" data-fav="${esc(x.w)}" aria-pressed="${isFav(x.w)}">${isFav(x.w)?"Gemerkt":"Merken"}</button></div>
+  </div></article>`;
+}
+
+let flipped=null;
+function viewHeute(){
+  const te=todayEntry(),p=pot(),r=S.res[T()]||{};
+  let h="";
+  if(off)h+=`<div class="testbar">Testmodus: Tag ${off+1}<button class="btn" data-act="plus">Nächster Tag</button><button class="btn" data-act="endtest">Testmodus beenden</button></div>`;
+  const fl=te&&flipped!==te.d;if(te)flipped=te.d;
+  h+=te?wordSheet(BY[te.w],te.d,fl):`<p class="sheet pad">Du hast alle ${WORDS.length} Wörter durch. Bravo!</p>`;
+  // Koffer
+  const n=S.loop,slots=[];
+  p.forEach((e,i)=>{const L=daysLeft(p,i),a=r[e.w];
+    slots.push(`<div class="slot ${a===1?"ok":a===0?"ko":""}"><b>${esc(e.w)}</b><div class="dots" aria-label="noch ${L} Tage">${Array.from({length:n},(_,k)=>`<i class="${k<L?"":"off"}"></i>`).join("")}</div><small>${L===1?"letzter Tag":"noch "+L+" Tage"}</small></div>`)});
+  if(te)slots.push(`<div class="slot new"><b>${esc(te.w)}</b><small>kommt morgen dazu</small></div>`);
+  while(slots.length<n)slots.push(`<div class="slot empty">frei</div>`);
+  h+=`<section class="sheet pad"><h2>Dein Koffer</h2><p class="sub">Jedes Wort bleibt ${n} Tage im Koffer und wird jeden Tag abgefragt. Dann fällt das älteste raus.</p><div class="case" style="--n:${Math.min(n+1,6)}">${slots.join("")}</div>`;
+  const open=p.filter(e=>!(e.w in r)).length,done=p.length-open,good=p.filter(e=>r[e.w]===1).length;
+  if(quiz){const q=quiz.list[quiz.i],x=BY[q.w];
+    h+=`<div style="margin-top:20px"><p class="prog">Frage ${quiz.i+1} von ${quiz.list.length}</p>
+      ${q.dir==="word"?`<p class="sub" style="margin:0">Was bedeutet …</p><p class="q">${esc(x.w)}</p>`:`<p class="sub" style="margin:0">Welches Wort passt?</p><p class="q def">${esc(x.mean)}</p>`}
+      <div class="opts">${q.opts.map((o,i)=>{const c=quiz.ans===null?"":o.w===q.w?"right":i===quiz.ans?"wrong":"";
+        return`<button class="opt ${q.dir==="def"?"word-o":""} ${c}" data-ans="${i}" ${quiz.ans!==null?"disabled":""}>${esc(q.dir==="word"?o.mean:o.w)}</button>`}).join("")}</div>
+      ${quiz.ans!==null?`<div class="fb"><p><b>${q.opts[quiz.ans].w===q.w?"Richtig!":"Leider falsch."}</b> ${esc(x.w)}: ${esc(x.mean)}</p><p class="ex">${esc(x.ex)}</p>
+      <div class="row"><button class="btn main-b" data-act="next">${quiz.i+1<quiz.list.length?"Nächste Frage":"Fertig"}</button></div></div>`:""}</div>`;
+  }else if(!p.length)h+=`<p class="sub" style="margin:16px 0 0">Ab morgen wird hier abgefragt: Dann kommt das heutige Wort in den Koffer.</p>`;
+  else if(open)h+=`<div class="row"><button class="btn main-b" data-act="quiz">${done?"Abfrage fortsetzen":"Abfrage starten"} (${open} ${open===1?"Wort":"Wörter"})</button></div>`;
+  else h+=`<p style="margin:16px 0 0"><b>Abfrage für heute erledigt:</b> ${good} von ${p.length} gewusst. Morgen geht’s weiter.</p>`;
+  return h+`</section>`;
+}
+
+let fOpen=null;
+function item(x,tag){
+  const e=introOf(x.w),st=S.st[x.w],o=fOpen===x.w;
+  return `<li><button class="it" data-open="${esc(x.w)}" aria-expanded="${o}"><span class="w">${esc(x.w)}</span><span class="m">${esc(x.mean)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:""}</button>
+  ${o?`<div class="det"><p class="meta" style="margin:0 0 6px">${esc(x.kind==="Nomen"?"Nomen, "+x.art:x.kind)}${e?" · Wort des Tages am "+esc(nice(e.d)):""}${st?` · ${st[0]}× gewusst, ${st[1]}× nicht`:""}</p>
+  <p>${esc(x.mean)}</p><p class="ex">${esc(x.ex)}</p>${x.note?`<p class="note">Hinweis: ${esc(x.note)}</p>`:""}
+  <div class="row"><button class="btn" data-fav="${esc(x.w)}" aria-pressed="${isFav(x.w)}">${isFav(x.w)?"Gemerkt":"Merken"}</button></div></div>`:""}</li>`;
+}
+const KINDS=[["Nomen","Nomen (Dingwörter)"],["Verb","Verben (Tunwörter)"],["Adjektiv","Adjektive (Wiewörter)"],["Adverb","Adverbien (Umstandswörter)"]];
+function viewSammlung(){
+  const pw=new Set(pot().map(e=>e.w)),te=todayEntry();
+  const had=S.intro.map(e=>BY[e.w]).filter(Boolean);
+  const learned=had.filter(x=>!pw.has(x.w)&&(!te||te.w!==x.w));
+  let h=`<section class="sheet pad"><h2>Meine Sammlung</h2><p class="sub">Alle Wörter, die dir schon vorgestellt wurden, sortiert nach Wortart.</p>
+  <div class="stats"><div><b>${had.length}</b><small>Wörter gesamt</small></div><div><b>${pw.size}</b><small>im Koffer</small></div><div><b>${learned.length}</b><small>fertig gelernt</small></div></div>`;
+  if(!had.length)h+=`<p class="empty-t">Noch leer.</p>`;
+  const favs=had.filter(x=>isFav(x.w));
+  if(favs.length)h+=`<div class="grp"><h3>Gemerkt <span>${favs.length}</span></h3><ul class="list">${favs.map(x=>item(x)).join("")}</ul></div>`;
+  for(const[k,label]of KINDS){const g=had.filter(x=>x.kind===k).sort((a,b)=>a.w.localeCompare(b.w,"de"));
+    if(g.length)h+=`<div class="grp"><h3>${label} <span>${g.length}</span></h3><ul class="list">${g.map(x=>item(x,te&&te.w===x.w?"heute":pw.has(x.w)?"im Koffer":"")).join("")}</ul></div>`}
+  return h+`</section>`;
+}
+let q="",filt="alle";
+function listFor(){
+  const had=new Set(S.intro.map(e=>e.w)),n=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  let L=WORDS.filter(x=>!q||n(x.w+" "+x.mean).includes(n(q)));
+  if(filt==="neu")L=L.filter(x=>!had.has(x.w));
+  if(filt!=="alle"&&filt!=="neu")L=L.filter(x=>x.kind===filt);
+  return L.sort((a,b)=>a.w.localeCompare(b.w,"de"));
+}
+function viewStoebern(){
+  return `<section class="sheet pad"><h2>Stöbern</h2><p class="sub">${WORDS.length} seltene Wörter zum Blättern. Tippe ein Wort an.</p>
+  <input class="search" id="q" type="search" placeholder="Wort oder Bedeutung suchen" value="${esc(q)}" autocomplete="off">
+  <div class="chips">${[["alle","Alle"],["neu","Noch nicht gehabt"],...KINDS.map(([k,l])=>[k,l.split(" ")[0]])].map(([k,l])=>`<button class="btn" data-filt="${k}" aria-pressed="${filt===k}">${l}</button>`).join("")}</div><div id="res">`+results(listFor())+`</div></section>`;
+}
+function results(L){
+  const had=new Set(S.intro.map(e=>e.w));
+  let cur="";const parts=[];
+  for(const x of L){const c=x.w[0].toUpperCase().normalize("NFD")[0];if(c!==cur){if(cur)parts.push("</ul>");cur=c;parts.push(`<p class="letter">${esc(c)}</p><ul class="list">`)}parts.push(item(x,had.has(x.w)?"gehabt":""))}
+  if(cur)parts.push("</ul>");
+  return L.length?parts.join(""):`<p class="empty-t">Nichts gefunden.</p>`;
+}
+let confirmReset=false;
+function viewMehr(){
+  return `<section class="sheet pad set"><h2>Einstellungen</h2>
+  <label>Wie viele Tage bleibt ein Wort im Koffer?<select id="loop">${[3,4,5,6,7].map(n=>`<option ${n===S.loop?"selected":""}>${n}</option>`).join("")}</select></label>
+  <div><b>Ausprobieren</b><p class="sub" style="margin:4px 0 8px">Spult Tage vor, damit du Koffer und Abfrage sofort testen kannst. Deine echten Daten bleiben dabei unberührt.</p>
+  <button class="btn" data-act="${off?"plus":"test"}">${off?"Noch einen Tag vorspulen":"Testmodus starten (morgen simulieren)"}</button>${off?` <button class="btn" data-act="endtest">Testmodus beenden</button>`:""}</div>
+  <div><b>Neu anfangen</b><p class="sub" style="margin:4px 0 8px">Löscht Sammlung, Koffer und Statistik auf diesem Gerät.</p>
+  ${confirmReset?`<button class="btn main-b" data-act="reset2">Ja, alles löschen</button> <button class="btn" data-act="reset0">Abbrechen</button>`:`<button class="btn" data-act="reset1">Alles zurücksetzen</button>`}</div>
+  <p class="sub">Digitaler WC-Duden: ein privates Spaßprojekt, kein Produkt des Duden-Verlags. Alle Bedeutungen und Beispiele sind selbst geschrieben.</p>
+  <p class="sub">Dein Lernstand wird nur auf diesem Gerät gespeichert. ${WORDS.length} Wörter reichen für gut ${Math.floor(WORDS.length/30)} Monate.</p></section>`;
+}
+
+let view=["heute","sammlung","stoebern","mehr"].includes(location.hash.slice(1))?location.hash.slice(1):"heute";
+const TITLES={heute:"Wort des Tages",sammlung:"Sammlung",stoebern:"Wörterbuch",mehr:"Einstellungen"};
+function render(){
+  ensureToday();
+  $("#hDay").textContent=dateOf(off).toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+  $("#hTitle").textContent=TITLES[view];
+  for(const b of document.querySelectorAll("nav button"))b.dataset.v===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
+  const sy=scrollY;
+  $("#main").innerHTML=({heute:viewHeute,sammlung:viewSammlung,stoebern:viewStoebern,mehr:viewMehr})[view]();
+  scrollTo(0,sy);
+}
+function go(v){view=v;quiz=v==="heute"?quiz:null;fOpen=null;try{history.replaceState(null,"","#"+v)}catch(e){}render();scrollTo(0,0);}
+
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  if(b.dataset.v)return go(b.dataset.v);
+  if(b.dataset.fav)return toggleFav(b.dataset.fav);
+  if(b.dataset.open){fOpen=fOpen===b.dataset.open?null:b.dataset.open;return render();}
+  if(b.dataset.filt){filt=b.dataset.filt;return render();}
+  if(b.dataset.ans)return answer(+b.dataset.ans);
+  const a=b.dataset.act;
+  if(a==="quiz")startQuiz();
+  else if(a==="next")nextQ();
+  else if(a==="test"){ls.set("wdt-test",JSON.stringify(S));off=1;ls.set("wdt-off","1");load();quiz=null;go("heute");}
+  else if(a==="plus"){off++;ls.set("wdt-off",String(off));quiz=null;render();}
+  else if(a==="endtest"){off=0;ls.del("wdt-off");ls.del("wdt-test");load();quiz=null;render();}
+  else if(a==="reset1"){confirmReset=true;render();}
+  else if(a==="reset0"){confirmReset=false;render();}
+  else if(a==="reset2"){confirmReset=false;S=fresh();save();quiz=null;go("heute");}
+});
+document.addEventListener("input",ev=>{
+  if(ev.target.id==="q"){q=ev.target.value;fOpen=null;$("#res").innerHTML=results(listFor());}
+});
+document.addEventListener("change",ev=>{if(ev.target.id==="loop"){S.loop=+ev.target.value;save();render();}});
+// Neuer Tag, während die App offen bleibt
+let lastDay=T();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&T()!==lastDay){lastDay=T();quiz=null;render();}});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(TITLES[h]&&h!==view)go(h)});
+
+load();render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+}
+</script>
+</body></html>
