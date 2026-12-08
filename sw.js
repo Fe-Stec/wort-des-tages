@@ -2,7 +2,7 @@
 // Seite und words.js: zuerst Netz (damit neue Wörter sofort ankommen), ohne Netz die gespeicherte Version.
 // Schriften und Icons: zuerst Speicher, sonst Netz.
 // CACHE-Namen erhöhen, wenn sich die Liste APP ändert.
-const CACHE = "wort-v4";
+const CACHE = "wort-v5";
 const APP = ["./", "index.html", "words.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

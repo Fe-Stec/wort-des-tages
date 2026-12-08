@@ -71,6 +71,11 @@ h2{font:400 26px/1.15 var(--serif);margin:0 0 4px}
 .opt.right{border-color:var(--ok);background:var(--okbg)}.opt.wrong{border-color:var(--red);background:var(--kobg)}
 .opt:disabled{cursor:default;color:inherit}
 .fb{margin-top:14px}
+.card{border:2px dashed var(--line);border-radius:12px;padding:18px 16px;background:var(--paper)}
+.card.open{border-style:solid;border-color:var(--red)}
+.card .back{border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}
+.reveal{width:100%}
+.rate{flex:1;font-weight:700}.rate.ok{border-color:var(--ok);color:var(--ok)}.rate.ko{border-color:var(--red);color:var(--red)}
 /* Listen */
 .search{width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--paper);font-size:17px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -126,7 +131,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 // Testmodus: arbeitet auf einer Kopie, die echten Daten bleiben unberührt
 let off=+ls.get("wdt-off")||0;
 const KEY=()=>off?"wdt-test":"wdt";
-const fresh=()=>({seed:Math.random().toString(36).slice(2),loop:5,intro:[],res:{},st:{},fav:[]});
+const fresh=()=>({seed:Math.random().toString(36).slice(2),loop:5,mode:"karte",intro:[],res:{},st:{},fav:[]});
 let S;
 function load(){try{S=JSON.parse(ls.get(KEY()))}catch(e){S=null}S=Object.assign(fresh(),S||{});}
 const save=()=>ls.set(KEY(),JSON.stringify(S));
@@ -163,14 +168,18 @@ function makeQ(w){
   const wrong=shuffle(same).slice(0,3);while(wrong.length<3)wrong.push(other[wrong.length]);
   return{w,dir,opts:shuffle([x,...wrong])};
 }
-function startQuiz(){const r=S.res[T()]||{};quiz={list:pot().filter(e=>!(e.w in r)).map(e=>makeQ(e.w)),i:0,ans:null};render();}
+function startQuiz(){const r=S.res[T()]||{};quiz={list:pot().filter(e=>!(e.w in r)).map(e=>makeQ(e.w)),i:0,ans:null,shown:false};render();}
 function answer(i){
   const q=quiz.list[quiz.i];if(quiz.ans!==null)return;
   quiz.ans=i;const ok=q.opts[i].w===q.w;
   (S.res[T()]=S.res[T()]||{})[q.w]=ok?1:0;
   const st=S.st[q.w]||[0,0];st[ok?0:1]++;S.st[q.w]=st;save();render();
 }
-function nextQ(){quiz.i++;quiz.ans=null;if(quiz.i>=quiz.list.length)quiz=null;render();}
+function selfRate(ok){
+  const q=quiz.list[quiz.i];(S.res[T()]=S.res[T()]||{})[q.w]=ok?1:0;
+  const st=S.st[q.w]||[0,0];st[ok?0:1]++;S.st[q.w]=st;save();nextQ();
+}
+function nextQ(){quiz.i++;quiz.ans=null;quiz.shown=false;if(quiz.i>=quiz.list.length)quiz=null;render();}
 
 function wordSheet(x,dateKey,big){
   const d=dateKey?dateKey.split("-").map(Number):null;
@@ -200,7 +209,16 @@ function viewHeute(){
   while(slots.length<n)slots.push(`<div class="slot empty">frei</div>`);
   h+=`<section class="sheet pad"><h2>Dein Koffer</h2><p class="sub">Jedes Wort bleibt ${n} Tage im Koffer und wird jeden Tag abgefragt. Dann fällt das älteste raus.</p><div class="case" style="--n:${Math.min(n+1,6)}">${slots.join("")}</div>`;
   const open=p.filter(e=>!(e.w in r)).length,done=p.length-open,good=p.filter(e=>r[e.w]===1).length;
-  if(quiz){const q=quiz.list[quiz.i],x=BY[q.w];
+  if(quiz&&S.mode==="karte"){const q=quiz.list[quiz.i],x=BY[q.w];
+    h+=`<div style="margin-top:20px"><p class="prog">Karte ${quiz.i+1} von ${quiz.list.length}</p>
+      <div class="card ${quiz.shown?"open":""}">
+      ${q.dir==="word"?`<p class="sub" style="margin:0">Was bedeutet …</p><p class="q">${esc(x.w)}</p>`:`<p class="sub" style="margin:0">Welches Wort ist gemeint?</p><p class="q def">${esc(x.mean)}</p>`}
+      ${quiz.shown?`<div class="back">${q.dir==="word"?`<p class="mean" style="margin:0 0 10px">${esc(x.mean)}</p>`:`<p class="q" style="margin:0 0 10px">${esc(x.w)}</p>`}<p class="ex">${esc(x.ex)}</p></div>`
+        :`<button class="btn main-b reveal" data-act="reveal">Aufdecken</button>`}
+      </div>
+      ${quiz.shown?`<p class="sub" style="margin:14px 0 8px">Hast du es gewusst? Sei ehrlich zu dir.</p><div class="row" style="margin-top:0"><button class="btn rate ok" data-act="gewusst">Gewusst</button><button class="btn rate ko" data-act="nicht">Nicht gewusst</button></div>`:""}
+    </div>`;
+  }else if(quiz){const q=quiz.list[quiz.i],x=BY[q.w];
     h+=`<div style="margin-top:20px"><p class="prog">Frage ${quiz.i+1} von ${quiz.list.length}</p>
       ${q.dir==="word"?`<p class="sub" style="margin:0">Was bedeutet …</p><p class="q">${esc(x.w)}</p>`:`<p class="sub" style="margin:0">Welches Wort passt?</p><p class="q def">${esc(x.mean)}</p>`}
       <div class="opts">${q.opts.map((o,i)=>{const c=quiz.ans===null?"":o.w===q.w?"right":i===quiz.ans?"wrong":"";
@@ -259,6 +277,7 @@ let confirmReset=false;
 function viewMehr(){
   return `<section class="sheet pad set"><h2>Einstellungen</h2>
   <label>Wie viele Tage bleibt ein Wort im Koffer?<select id="loop">${[3,4,5,6,7].map(n=>`<option ${n===S.loop?"selected":""}>${n}</option>`).join("")}</select></label>
+  <label>Wie soll abgefragt werden?<select id="mode"><option value="karte" ${S.mode==="karte"?"selected":""}>Karteikarte (selbst aufdecken)</option><option value="auswahl" ${S.mode==="auswahl"?"selected":""}>Auswahl aus 4 Antworten</option></select></label>
   <div><b>Ausprobieren</b><p class="sub" style="margin:4px 0 8px">Spult Tage vor, damit du Koffer und Abfrage sofort testen kannst. Deine echten Daten bleiben dabei unberührt.</p>
   <button class="btn" data-act="${off?"plus":"test"}">${off?"Noch einen Tag vorspulen":"Testmodus starten (morgen simulieren)"}</button>${off?` <button class="btn" data-act="endtest">Testmodus beenden</button>`:""}</div>
   <div><b>Neu anfangen</b><p class="sub" style="margin:4px 0 8px">Löscht Sammlung, Koffer und Statistik auf diesem Gerät.</p>
@@ -289,6 +308,9 @@ document.addEventListener("click",ev=>{
   if(b.dataset.ans)return answer(+b.dataset.ans);
   const a=b.dataset.act;
   if(a==="quiz")startQuiz();
+  else if(a==="reveal"){quiz.shown=true;render();}
+  else if(a==="gewusst")selfRate(true);
+  else if(a==="nicht")selfRate(false);
   else if(a==="next")nextQ();
   else if(a==="test"){ls.set("wdt-test",JSON.stringify(S));off=1;ls.set("wdt-off","1");load();quiz=null;go("heute");}
   else if(a==="plus"){off++;ls.set("wdt-off",String(off));quiz=null;render();}
@@ -300,7 +322,7 @@ document.addEventListener("click",ev=>{
 document.addEventListener("input",ev=>{
   if(ev.target.id==="q"){q=ev.target.value;fOpen=null;$("#res").innerHTML=results(listFor());}
 });
-document.addEventListener("change",ev=>{if(ev.target.id==="loop"){S.loop=+ev.target.value;save();render();}});
+document.addEventListener("change",ev=>{if(ev.target.id==="loop"){S.loop=+ev.target.value;save();render();}if(ev.target.id==="mode"){S.mode=ev.target.value;quiz=null;save();render();}});
 // Neuer Tag, während die App offen bleibt
 let lastDay=T();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&T()!==lastDay){lastDay=T();quiz=null;render();}});
