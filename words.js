@@ -670,3 +670,17 @@ const WORDS = WORDS_RAW.trim().split("\n").filter(l => l.split("|").length >= 4 
   const kind = /^(der|die|das)/.test(art) ? "Nomen" : art;
   return { w, art, kind, mean, ex, note };
 });
+
+// Wort des Tages hängt nur vom Datum ab, damit App und Morgen-Nachricht dasselbe Wort zeigen.
+// Die Reihenfolge ist fest gemischt; nach dem letzten Wort beginnt sie von vorn.
+const WORD_ORDER = (() => {
+  const h = s => { let x = 2166136261; for (const c of s) { x ^= c.codePointAt(0); x = Math.imul(x, 16777619); } return x >>> 0; };
+  return WORDS.slice().sort((a, b) => h(a.w + "wc-duden") - h(b.w + "wc-duden") || (a.w < b.w ? -1 : 1));
+})();
+function wordIndexForDate(key) { // key = "JJJJ-MM-TT"
+  const [y, m, d] = key.split("-").map(Number);
+  const n = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(2026, 11, 8)) / 864e5);
+  return ((n % WORD_ORDER.length) + WORD_ORDER.length) % WORD_ORDER.length;
+}
+function wordForDate(key) { return WORD_ORDER[wordIndexForDate(key)]; }
+if (typeof module !== "undefined") module.exports = { WORDS, WORD_ORDER, wordForDate };

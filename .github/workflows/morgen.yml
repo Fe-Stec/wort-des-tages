@@ -1,0 +1,32 @@
+# Jeden Morgen um 7 Uhr deutscher Zeit das Wort des Tages aufs Handy schicken (über die App ntfy).
+# GitHub rechnet in UTC: 5 Uhr UTC = 7 Uhr Sommerzeit, 6 Uhr UTC = 7 Uhr Winterzeit.
+# Pro Tag wird nur einmal gesendet: der passende der beiden Läufe.
+# Andere Uhrzeit: beide Stunden unten um gleich viel verschieben (z.B. 4 und 5 für 6 Uhr).
+name: Wort des Tages senden
+on:
+  schedule:
+    - cron: "0 5 * * *"
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+env:
+  NTFY_TOPIC: wc-duden-236356a08488
+jobs:
+  senden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Passenden Lauf auswählen (Sommer- oder Winterzeit)
+        id: zeit
+        run: |
+          zone=$(TZ=Europe/Berlin date +%Z)
+          plan="${{ github.event.schedule }}"
+          if [ -z "$plan" ] || { [ "$zone" = "CEST" ] && [ "$plan" = "0 5 * * *" ]; } || { [ "$zone" = "CET" ] && [ "$plan" = "0 6 * * *" ]; }; then
+            echo "los=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.zeit.outputs.los == 'ja'
+        with:
+          node-version: 20
+      - name: Nachricht schicken
+        if: steps.zeit.outputs.los == 'ja'
+        run: node .github/scripts/notify.js

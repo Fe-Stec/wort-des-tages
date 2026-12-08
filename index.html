@@ -143,7 +143,9 @@ function ensureToday(){
   const t=T(),last=S.intro[S.intro.length-1];
   if(last&&last.d>=t)return;
   const had=new Set(S.intro.map(e=>e.w));
-  const next=WORDS.filter(x=>!had.has(x.w)).sort((a,b)=>hash(a.w+S.seed)-hash(b.w+S.seed))[0];
+  // Wort des Tages nach Datum (wie in der Morgen-Nachricht); falls schon gehabt, das nächste noch nicht gehabte
+  const i0=wordIndexForDate(t);let next=null;
+  for(let k=0;k<WORD_ORDER.length&&!next;k++){const x=WORD_ORDER[(i0+k)%WORD_ORDER.length];if(!had.has(x.w))next=x;}
   if(next){S.intro.push({w:next.w,d:t});save();}
 }
 const todayEntry=()=>S.intro.find(e=>e.d===T());
